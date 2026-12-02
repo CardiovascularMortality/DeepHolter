@@ -1,0 +1,13 @@
+# Direct package versions recorded in the Linux pre-upload simulation.
+# Install torch==2.9.1 and torchvision==0.24.1 with CUDA 12.8 first.
+numpy==2.2.6
+pandas==2.2.2
+scikit-learn==1.5.1
+openpyxl==3.1.5
+tensorboard==2.18.0
+tqdm==4.66.6
+joblib==1.4.2
+info-nce-pytorch==0.1.4
+jupyter==1.1.1
+notebook==7.2.2
+openai==2.14.0

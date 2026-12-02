@@ -14,7 +14,11 @@ Paths below are relative to the **repository root**, which contains a second dir
 ```text
 DeepHolter/                         # repository root
 ├── README.md
-├── requirements.txt                # Conda package export (not pip requirements)
+├── requirements.txt                # Linux study Conda package export
+├── requirements-linux.txt          # Direct versions from the Linux environment
+├── requirements-runtime.txt        # Direct dependencies for the Windows demo
+├── demo/                           # Synthetic Stage 1 and Stage 2 examples
+├── docs/                           # Instructions for prepared user data
 └── DeepHolter/
     ├── Stage1/
     │   ├── main.py                 # Stage 1 training/evaluation entry point
@@ -33,16 +37,102 @@ Direct links: [Stage 1 entry point](DeepHolter/Stage1/main.py) · [Stage 1 model
 
 ## Setup
 
+### Linux environment used for the pre-upload simulation
+
+The pre-upload simulation checked that the code could run with simulated
+inputs in the following Linux environment. API credentials are not included
+in the repository and must be configured separately for a live Stage 2 call.
+
+| Component | Version or hardware |
+|---|---|
+| Operating system | Ubuntu 20.04.6 LTS, x86_64 |
+| Python | 3.10.14 |
+| PyTorch / torchvision | 2.9.1 / 0.24.1+cu128 |
+| PyTorch CUDA build | 12.8 |
+| NVIDIA driver | 570.133.07 |
+| GPU | Tesla V100-PCIE, 32 GB per GPU |
+| NumPy / pandas | 2.2.6 / 2.2.2 |
+| scikit-learn / openpyxl | 1.5.1 / 3.1.5 |
+| tensorboard / tqdm / joblib | 2.18.0 / 4.66.6 / 1.4.2 |
+| info-nce-pytorch | 0.1.4 |
+| Jupyter / Notebook / OpenAI client | 1.1.1 / 7.2.2 / 2.14.0 |
+
+The reported CUDA 12.8 is the CUDA version of the installed PyTorch build.
+The system's `nvcc` toolkit version was not available in the supplied
+environment record. The original Linux Conda package export is retained in
+[requirements.txt](requirements.txt); it contains both Conda and pip records
+and is not a pip requirements file.
+
+### Installation
+
+For Linux x86_64 with a compatible NVIDIA driver, start from the repository
+root and create a new Conda environment. These commands reproduce the
+recorded direct package versions; installation from a clean environment has
+not yet been measured.
+
 ```bash
 git clone https://github.com/CardiovascularMortality/DeepHolter.git
 cd DeepHolter
-conda create -n DeepHolter python=3.10.11 -y
-conda activate DeepHolter
+conda create -n deepholter python=3.10.14 pip -y
+conda activate deepholter
+
+python -m pip install torch==2.9.1 torchvision==0.24.1 --index-url https://download.pytorch.org/whl/cu128
+python -m pip install -r requirements-linux.txt
+
+python -c "import torch; print('PyTorch:', torch.__version__, 'CUDA build:', torch.version.cuda, 'CUDA available:', torch.cuda.is_available())"
 ```
 
-The provided [`requirements.txt`](requirements.txt) is a **Linux Conda environment export** containing Conda and pip-installed package records; it is **not** a pip-compatible requirements file. In particular, do **not** use `pip install -r requirements.txt`. A working environment requires a compatible PyTorch/CUDA installation and the Python packages imported by the scripts, including `numpy`, `pandas`, `scikit-learn`, `torchvision`, `openpyxl`, `tensorboard`, `tqdm`, `joblib` and `info-nce-pytorch`. Stage 2 additionally requires Jupyter, the `openai` Python package and access to a supported DeepSeek API. Dependency versions and GPU compatibility should be checked for the target platform.
+[requirements-linux.txt](requirements-linux.txt) records the direct versions
+listed above. A compatible CUDA-capable GPU is required by the released Stage 1
+training entry point. The paper reports training on two Tesla V100 GPUs and
+inference profiling on one 32 GB Tesla V100. For Stage 2, configure a DeepSeek
+API credential locally.
 
-**Important:** The released scripts contain study-specific data-path placeholders and are **not an immediately runnable end-to-end demonstration**. Configure the paths and provide appropriately formatted data before executing them. Patient-level ECG recordings, metadata and trained checkpoints are not included in this repository.
+## Demo
+
+For the Stage 1 synthetic forward pass, from the repository root run:
+
+```bash
+python demo/stage1_demo.py --device cuda --output-dir demo-run
+```
+
+Choose a new output directory for each run. The command uses an invented
+patient specification, generates synthetic waveform arrays and features,
+then runs the released Stage 1 model with randomly initialized weights. It
+writes the generated files under `demo-run/input/` and an output record to
+`demo-run/result.json`. The expected JSON includes patient ID `DEMO001`,
+360 candidate bags, six selected bags, waveform input shape
+`[1, 360, 24, 2000, 12]`, an untrained model output in `[0, 1]` and elapsed
+seconds. The exact scalar may vary across environments and is not a clinical
+prediction.
+
+The [demo guide](demo/README.md) contains detailed Stage 1 instructions,
+an example output and a separate Stage 2 example. Stage 2 reads a patient CSV
+and preassembled per-patient prompts and writes one Markdown report per
+selected patient. The output text depends on the API response; the supplied
+risk classification is passed to the prompt.
+
+## Run on your own data
+
+Stage 1 requires a patient workbook with `ID`, `Group`, `Hospital`, `Age`
+and `Sex` columns, 12-lead segment arrays, a 1,656-column ECG-feature CSV
+and a recording-time workbook per patient. Align the waveform, feature and
+time rows for each 10-second segment. Configure the patient workbook and six
+outcome-specific waveform, feature and time paths in
+[main.py](DeepHolter/Stage1/main.py), then run:
+
+```bash
+cd DeepHolter/Stage1
+python main.py
+```
+
+The script trains and evaluates with labeled inputs. It saves checkpoints and
+logs under `pth/<expname>/`. The [input format guide](docs/input-format.md)
+details file naming, shapes, cohort labels, configuration and the Stage 2
+CSV and prompt inputs. Before scientific inference with released code or
+checkpoints, verify the waveform axis layout described in that guide against
+the original training implementation.
+
 
 ## Input data and temporal bag selection
 
@@ -93,3 +183,5 @@ Before running the notebook, configure its input CSV, the directory of **preasse
 The source files listed above are publicly accessible in this repository. The clinical data supporting the study are not redistributed here; requests for access should be directed to the corresponding author and remain subject to institutional approval and patient-confidentiality requirements.
 
 The released code exposes key Stage 1 components and the Stage 2 report-generation notebook, but **does not constitute a turnkey reproduction package**: study-specific data paths must be configured and the original data, split definitions, trained model parameters, raw-data preprocessing/feature-extraction pipeline and Stage 2 retrieval/prompt-preparation inputs are not provided. This distinction should be considered when comparing available source code with the manuscript's *Code availability* statement.
+
+This software is licensed under the [MIT License](LICENSE).

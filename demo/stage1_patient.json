@@ -1,0 +1,10 @@
+{
+  "patient_id": "DEMO001",
+  "recording_start": "2026-01-01T18:00:00",
+  "age_years": 62,
+  "sex_category": 0,
+  "outcome_label": 0,
+  "hospital": 0,
+  "waveform_frequency_hz": 1.2,
+  "seed": 2026
+}

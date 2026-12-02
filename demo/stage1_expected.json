@@ -1,0 +1,15 @@
+{
+  "patient_id": "DEMO001",
+  "device": "cpu",
+  "candidate_bags": 360,
+  "selected_bags": 6,
+  "waveform_input_shape": [
+    1,
+    360,
+    24,
+    2000,
+    12
+  ],
+  "untrained_model_output": 0.4164125621318817,
+  "elapsed_seconds": 9.875
+}
